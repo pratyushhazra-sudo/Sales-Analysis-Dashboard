@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Sales Intelligence Report</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: #dde3ee;
+  color: #1a2035;
+  font-size: 10pt;
+  line-height: 1.5;
+}
+
+/* Screen toolbar */
+#toolbar {
+  background: #fff;
+  border-bottom: 1px solid #dde3ee;
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+#toolbar span { flex: 1; font-size: 13px; color: #556080; font-weight: 500; }
+.tbtn {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; border-radius: 6px;
+  padding: 7px 16px; cursor: pointer; border: none;
+  text-decoration: none; font-family: inherit;
+}
+.tbtn-back  { background: #eef1f8; color: #556080; }
+.tbtn-back:hover { background: #dde4f5; }
+.tbtn-print { background: #b08830; color: #fff; }
+.tbtn-print:hover { background: #8c6c20; }
+
+/* A4 page cards on screen */
+.page {
+  width: 210mm;
+  min-height: 297mm;
+  background: #fff;
+  margin: 16px auto;
+  padding: 16mm 16mm 20mm;
+  box-shadow: 0 4px 24px rgba(0,0,0,.13);
+  position: relative;
+  overflow: hidden;
+}
+
+/* ─── Typography ─── */
+h1 { font-family: 'Playfair Display', serif; font-size: 26pt; font-weight: 700; line-height: 1.1; color: #0c1526; }
+h1 em { font-style: italic; color: #9a7222; }
+.eyebrow {
+  font-size: 7.5pt; font-weight: 600; letter-spacing: 3px;
+  text-transform: uppercase; color: #9a7222; margin-bottom: 5mm;
+  display: flex; align-items: center; gap: 8px;
+}
+.eyebrow::before { content: ''; display: block; width: 22px; height: 1.5px; background: #c4a052; }
+
+/* ─── Section heading ─── */
+.sec-head {
+  font-family: 'Playfair Display', serif;
+  font-size: 13pt; font-weight: 600; color: #0c1526;
+  margin-bottom: 5mm; padding-bottom: 2.5mm;
+  border-bottom: 1.5px solid #e4e9f5;
+  display: flex; align-items: center; gap: 10px;
+}
+.sec-head::after { content: ''; flex: 1; height: 1px; }
+
+/* ─── KPI strip ─── */
+.kpi-row {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 4mm; margin-bottom: 5mm;
+}
+.kpi {
+  background: #f7f9ff;
+  border: 1px solid #e0e6f5;
+  border-top: 2.5px solid #c4a052;
+  border-radius: 6px; padding: 4.5mm 5mm;
+}
+.kpi-lbl { font-size: 6.5pt; font-weight: 600; letter-spacing: 1.8px; text-transform: uppercase; color: #8090b0; margin-bottom: 2mm; }
+.kpi-val { font-family: 'Playfair Display', serif; font-size: 18pt; font-weight: 700; color: #0c1526; line-height: 1; }
+
+/* ─── Exec banner ─── */
+.exec {
+  background: #f7f9ff;
+  border: 1px solid #d4c090;
+  border-left: 3.5px solid #c4a052;
+  border-radius: 6px; padding: 5mm 6mm;
+  margin-bottom: 5mm;
+  display: flex; align-items: flex-start; gap: 5mm;
+}
+.exec-body { flex: 1; }
+.exec-lbl { font-size: 6.5pt; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #9a7222; margin-bottom: 2mm; }
+.exec-text { font-size: 10pt; color: #0c1526; font-weight: 400; margin-bottom: 1.5mm; }
+.exec-anom { font-size: 8.5pt; color: #7a8599; }
+.health-box {
+  background: #fff; border: 1px solid #e0e6f5; border-radius: 6px;
+  padding: 3mm 5mm; text-align: center; min-width: 28mm; flex-shrink: 0;
+}
+.health-lbl { font-size: 6pt; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: #8090b0; margin-bottom: 2mm; }
+.health-val { font-family: 'Playfair Display', serif; font-size: 12pt; font-weight: 700; }
+
+/* ─── Chart cards ─── */
+.card {
+  border: 1px solid #e4e9f5;
+  border-radius: 6px;
+  padding: 4mm 5mm;
+  background: #fff;
+  overflow: hidden;
+}
+.chart-wrap {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+}
+.chart-wrap canvas {
+  display: block;
+  max-width: 100%;
+}
+.card-lbl {
+  font-size: 6.5pt; font-weight: 600; letter-spacing: 1.8px;
+  text-transform: uppercase; color: #8090b0; margin-bottom: 3.5mm;
+}
+
+/* ─── Grids ─── */
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+.g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4mm; }
+.mt { margin-top: 4mm; }
+.full { grid-column: 1 / -1; }
+
+/* ─── Heatmap table ─── */
+.hm-table { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 7pt; }
+.hm-table th {
+  font-size: 6pt; font-weight: 600; letter-spacing: 1px;
+  color: #8090b0; text-transform: uppercase; padding: 1.5mm 2mm; text-align: center;
+}
+.hm-table th:first-child { text-align: left; }
+.hm-table td {
+  text-align: center; padding: 1.8mm 1mm; border-radius: 3px;
+  font-family: 'JetBrains Mono', monospace; font-size: 6.5pt;
+}
+.hm-table td.yr-label {
+  font-family: 'Inter', sans-serif; font-weight: 600; font-size: 7.5pt;
+  color: #556080; background: none !important; text-align: left; padding-left: 0;
+}
+
+/* ─── Report table ─── */
+.rtable { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+.rtable thead tr { border-bottom: 1.5px solid #c4a052; }
+.rtable th {
+  font-size: 6.5pt; font-weight: 600; letter-spacing: 1.5px;
+  text-transform: uppercase; color: #8090b0; padding-bottom: 2mm; text-align: left;
+}
+.rtable th:last-child, .rtable td:last-child { text-align: right; }
+.rtable td { padding: 2.2mm 0; border-bottom: 1px solid #eef1f8; color: #556080; vertical-align: middle; }
+.rtable td.name { color: #0c1526; font-weight: 500; max-width: 110mm; }
+.rtable tbody tr:last-child td { border-bottom: none; }
+.badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 17px; height: 17px; border-radius: 4px; font-size: 7pt; font-weight: 700;
+  background: rgba(160,120,40,.12); color: #9a7222; margin-right: 3px; flex-shrink: 0;
+}
+.neg { color: #c03030 !important; font-family: 'JetBrains Mono', monospace; }
+.pos { color: #1a9e6e !important; font-family: 'JetBrains Mono', monospace; }
+.mono { font-family: 'JetBrains Mono', monospace; }
+
+/* ─── Page footer ─── */
+.pfooter {
+  position: absolute; bottom: 8mm; left: 16mm; right: 16mm;
+  display: flex; justify-content: space-between;
+  font-size: 7pt; color: #b0bcd0;
+  border-top: 1px solid #eef1f8; padding-top: 2.5mm;
+}
+
+/* ─── Cover divider ─── */
+.cover-rule { border: none; border-top: 2px solid #c4a052; margin: 5mm 0; }
+
+/* ════════════════════════
+   PRINT
+════════════════════════ */
+@media print {
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { background: #fff !important; }
+  #toolbar { display: none !important; }
+  .page {
+    width: 100% !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    padding: 14mm 15mm 18mm !important;
+    page-break-after: always;
+    break-after: page;
+  }
+  .page:last-of-type {
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+  /* prevent any element from splitting across pages */
+  .card, .kpi, .exec, .rtable, .hm-table { page-break-inside: avoid; break-inside: avoid; }
+}
+@page { size: A4; margin: 0; }
+
+</style>
+</head>
+<body>
+
+<!-- ── Toolbar (screen only) ── -->
+<div id="toolbar">
+  <span>📄 Sales Intelligence Report — Print Preview (A4)</span>
+  <a href="dashboard.html" class="tbtn tbtn-back">← Dashboard</a>
+  <button class="tbtn tbtn-print" onclick="window.print()">⎙ Print / Save as PDF</button>
+</div>
+
+<!-- ══════════════════════════════
+  PAGE 1 — Cover + Summary + Hero
+══════════════════════════════ -->
+<div class="page">
+  <!-- Header -->
+  <p class="eyebrow">Superstore Analytics</p>
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:3mm">
+    <h1>Sales <em>Intelligence</em><br>Report</h1>
+    <div style="text-align:right">
+      <div style="font-size:10pt;font-weight:500;color:#0c1526" id="dateLine"></div>
+      <div style="font-size:8pt;color:#8090b0;margin-top:1.5mm" id="genLine"></div>
+    </div>
+  </div>
+  <hr class="cover-rule"/>
+
+  <!-- KPIs -->
+  <div class="kpi-row" style="margin-top:4mm">
+    <div class="kpi"><p class="kpi-lbl">Total Revenue</p><p class="kpi-val" id="kRev">—</p></div>
+    <div class="kpi"><p class="kpi-lbl">Avg Monthly Sales</p><p class="kpi-val" id="kAvg">—</p></div>
+    <div class="kpi"><p class="kpi-lbl">Total Profit</p><p class="kpi-val" id="kPro">—</p></div>
+    <div class="kpi"><p class="kpi-lbl">Profit Margin</p><p class="kpi-val" id="kMar">—</p></div>
+  </div>
+
+  <!-- Exec summary -->
+  <div class="exec">
+    <div class="exec-body">
+      <p class="exec-lbl">Executive Summary</p>
+      <p class="exec-text" id="execText">—</p>
+      <p class="exec-anom" id="execAnom">—</p>
+    </div>
+    <div class="health-box">
+      <p class="health-lbl">Health Score</p>
+      <p class="health-val" id="healthVal">—</p>
+    </div>
+  </div>
+
+  <!-- Hero chart -->
+  <div class="card">
+    <p class="card-lbl">Sales Trend &amp; 6-Month Forecast — Historical performance with predictive overlay</p>
+    <div class="chart-wrap" style="height:190px"><canvas id="salesChart" width="630" height="190" style="display:block;max-width:100%"></canvas></div>
+  </div>
+
+  <div class="pfooter">
+    <span>Superstore Analytics — Confidential</span><span>1 / 6</span>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+  PAGE 2 — Core analytics charts
+══════════════════════════════ -->
+<div class="page">
+  <p class="sec-head">Sales Analytics</p>
+
+  <div class="g2">
+    <div class="card"><p class="card-lbl">Monthly Growth Rate %</p><div class="chart-wrap" style="height:170px"><canvas id="growthChart" width="278" height="170" style="display:block;max-width:100%"></canvas></div></div>
+    <div class="card"><p class="card-lbl">Customer Segments</p><div class="chart-wrap" style="height:170px"><canvas id="segChart" width="278" height="170" style="display:block;max-width:100%"></canvas></div></div>
+  </div>
+
+  <div class="g2 mt">
+    <div class="card"><p class="card-lbl">Region Profit Health</p><div class="chart-wrap" style="height:170px"><canvas id="regionChart" width="278" height="170" style="display:block;max-width:100%"></canvas></div></div>
+    <div class="card"><p class="card-lbl">Monthly Profit</p><div class="chart-wrap" style="height:170px"><canvas id="profitChart" width="278" height="170" style="display:block;max-width:100%"></canvas></div></div>
+  </div>
+
+  <div class="g2 mt">
+    <div class="card"><p class="card-lbl">Top 10 Cities by Revenue</p><div class="chart-wrap" style="height:180px"><canvas id="cityChart" width="278" height="180" style="display:block;max-width:100%"></canvas></div></div>
+    <div class="card"><p class="card-lbl">Revenue by State (Top 15)</p><div class="chart-wrap" style="height:180px"><canvas id="stateChart" width="278" height="180" style="display:block;max-width:100%"></canvas></div></div>
+  </div>
+
+  <div class="pfooter">
+    <span>Superstore Analytics — Confidential</span><span>2 / 6</span>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+  PAGE 3 — YOY + Heatmap + Bubble + State profit
+══════════════════════════════ -->
+<div class="page">
+  <p class="sec-head">Year-over-Year &amp; Seasonality</p>
+
+  <div class="card">
+    <p class="card-lbl">Year-over-Year Sales Comparison</p>
+    <div class="chart-wrap" style="height:160px"><canvas id="yoyChart" width="630" height="160" style="display:block;max-width:100%"></canvas></div>
+  </div>
+
+  <div class="card mt">
+    <p class="card-lbl">Seasonality Heatmap — Monthly Sales by Year</p>
+    <div id="heatmapWrap"></div>
+  </div>
+
+  <div class="g2 mt">
+    <div class="card"><p class="card-lbl">Sub-Category: Profit vs Revenue (Bubble)</p><div class="chart-wrap" style="height:180px"><canvas id="bubbleChart" width="278" height="180" style="display:block;max-width:100%"></canvas></div></div>
+    <div class="card"><p class="card-lbl">US State Profit Map</p><div class="chart-wrap" style="height:180px"><canvas id="stateProfChart" width="278" height="180" style="display:block;max-width:100%"></canvas></div></div>
+  </div>
+
+  <div class="pfooter">
+    <span>Superstore Analytics — Confidential</span><span>3 / 6</span>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+  PAGE 4 — Discount + Ops + CLV + Top products
+══════════════════════════════ -->
+<div class="page">
+  <p class="sec-head">Discount Impact &amp; Operations</p>
+
+  <div class="card">
+    <p class="card-lbl">Discount % vs Profit Margin % — by Sub-Category</p>
+    <div class="chart-wrap" style="height:160px"><canvas id="discountChart" width="630" height="160" style="display:block;max-width:100%"></canvas></div>
+  </div>
+
+  <div class="g3 mt">
+    <div class="card"><p class="card-lbl">Avg Days to Ship</p><div class="chart-wrap" style="height:170px"><canvas id="shipChart" width="195" height="170" style="display:block;max-width:100%"></canvas></div></div>
+    <div class="card"><p class="card-lbl">Return on Sales %</p><div class="chart-wrap" style="height:170px"><canvas id="rosChart" width="195" height="170" style="display:block;max-width:100%"></canvas></div></div>
+    <div class="card"><p class="card-lbl">Customer Lifetime Value</p><div class="chart-wrap" style="height:170px"><canvas id="clvChart" width="195" height="170" style="display:block;max-width:100%"></canvas></div></div>
+  </div>
+
+  <div class="card mt">
+    <p class="card-lbl">Top 10 Most Profitable Products</p>
+    <div class="chart-wrap" style="height:150px"><canvas id="topProfChart" width="630" height="150" style="display:block;max-width:100%"></canvas></div>
+  </div>
+
+  <div class="pfooter">
+    <span>Superstore Analytics — Confidential</span><span>4 / 6</span>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+  PAGE 5 — Customer & Product tables
+══════════════════════════════ -->
+<div class="page">
+  <p class="sec-head">Customer &amp; Product Intelligence</p>
+
+  <div class="g2">
+    <div class="card">
+      <p class="card-lbl">Top Customers by Revenue</p>
+      <table class="rtable"><thead><tr><th>#</th><th>Customer</th><th>Segment</th><th>Revenue</th></tr></thead>
+      <tbody id="custBody"></tbody></table>
+    </div>
+    <div class="card">
+      <p class="card-lbl">Most Sold Products</p>
+      <table class="rtable"><thead><tr><th>#</th><th>Product</th><th>Category</th><th>Qty</th></tr></thead>
+      <tbody id="prodBody"></tbody></table>
+    </div>
+  </div>
+
+  <div class="card mt">
+    <p class="card-lbl">Top 10 Most Profitable Products</p>
+    <table class="rtable">
+      <thead><tr><th>#</th><th>Product</th><th>Category</th><th>Sub-Category</th><th>Profit</th></tr></thead>
+      <tbody id="topProfBody"></tbody>
+    </table>
+  </div>
+
+  <div class="pfooter">
+    <span>Superstore Analytics — Confidential</span><span>5 / 6</span>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+  PAGE 6 — Loss products + Takeaways
+══════════════════════════════ -->
+<div class="page">
+  <p class="sec-head">Risk &amp; Loss Analysis</p>
+
+  <div class="card">
+    <p class="card-lbl">Loss-Making Products — Bottom 15 by Total Profit</p>
+    <table class="rtable">
+      <thead><tr><th>#</th><th>Product</th><th>Category</th><th>Sub-Category</th><th>Total Profit</th></tr></thead>
+      <tbody id="lossBody"></tbody>
+    </table>
+  </div>
+
+  <div style="margin-top:5mm;background:#fff8ed;border:1px solid #e8c87a;border-left:3.5px solid #c4a052;border-radius:6px;padding:5mm 6mm">
+    <p style="font-size:6.5pt;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:#9a7222;margin-bottom:3mm">Key Takeaways</p>
+    <p id="tw1" style="font-size:9pt;color:#1a2035;margin-bottom:2.5mm;line-height:1.6"></p>
+    <p id="tw2" style="font-size:9pt;color:#1a2035;margin-bottom:2.5mm;line-height:1.6"></p>
+    <p id="tw3" style="font-size:9pt;color:#1a2035;line-height:1.6"></p>
+  </div>
+
+  <div class="pfooter">
+    <span>Superstore Analytics — Confidential</span><span>6 / 6</span>
+  </div>
+</div>
+
+<script>
+const D={"sales": [{"Order Date": "2014-01", "Sales": 14236.895}, {"Order Date": "2014-02", "Sales": 4519.892}, {"Order Date": "2014-03", "Sales": 55691.009}, {"Order Date": "2014-04", "Sales": 28295.345}, {"Order Date": "2014-05", "Sales": 23648.287}, {"Order Date": "2014-06", "Sales": 34595.1276}, {"Order Date": "2014-07", "Sales": 33946.393}, {"Order Date": "2014-08", "Sales": 27909.4685}, {"Order Date": "2014-09", "Sales": 81777.3508}, {"Order Date": "2014-10", "Sales": 31453.393}, {"Order Date": "2014-11", "Sales": 78628.7167}, {"Order Date": "2014-12", "Sales": 69545.6205}, {"Order Date": "2015-01", "Sales": 18174.0756}, {"Order Date": "2015-02", "Sales": 11951.411}, {"Order Date": "2015-03", "Sales": 38726.252}, {"Order Date": "2015-04", "Sales": 34195.2085}, {"Order Date": "2015-05", "Sales": 30131.6865}, {"Order Date": "2015-06", "Sales": 24797.292}, {"Order Date": "2015-07", "Sales": 28765.325}, {"Order Date": "2015-08", "Sales": 36898.3322}, {"Order Date": "2015-09", "Sales": 64595.918}, {"Order Date": "2015-10", "Sales": 31404.9235}, {"Order Date": "2015-11", "Sales": 75972.5635}, {"Order Date": "2015-12", "Sales": 74919.5212}, {"Order Date": "2016-01", "Sales": 18542.490999999998}, {"Order Date": "2016-02", "Sales": 22978.815}, {"Order Date": "2016-03", "Sales": 51715.875}, {"Order Date": "2016-04", "Sales": 38750.039000000004}, {"Order Date": "2016-05", "Sales": 56987.728}, {"Order Date": "2016-06", "Sales": 40344.534}, {"Order Date": "2016-07", "Sales": 39261.963}, {"Order Date": "2016-08", "Sales": 31115.3743}, {"Order Date": "2016-09", "Sales": 73410.0249}, {"Order Date": "2016-10", "Sales": 59687.745}, {"Order Date": "2016-11", "Sales": 79411.9658}, {"Order Date": "2016-12", "Sales": 96999.043}, {"Order Date": "2017-01", "Sales": 43971.374}, {"Order Date": "2017-02", "Sales": 20301.1334}, {"Order Date": "2017-03", "Sales": 58872.3528}, {"Order Date": "2017-04", "Sales": 36521.5361}, {"Order Date": "2017-05", "Sales": 44261.1102}, {"Order Date": "2017-06", "Sales": 52981.7257}, {"Order Date": "2017-07", "Sales": 45264.416}, {"Order Date": "2017-08", "Sales": 63120.888}, {"Order Date": "2017-09", "Sales": 87866.652}, {"Order Date": "2017-10", "Sales": 77776.9232}, {"Order Date": "2017-11", "Sales": 118447.825}, {"Order Date": "2017-12", "Sales": 83829.3188}], "profit": [{"Order Date": "2014-01", "Profit": 2450.1907}, {"Order Date": "2014-02", "Profit": 862.3084}, {"Order Date": "2014-03", "Profit": 498.7299}, {"Order Date": "2014-04", "Profit": 3488.8352}, {"Order Date": "2014-05", "Profit": 2738.7096}, {"Order Date": "2014-06", "Profit": 4976.5244}, {"Order Date": "2014-07", "Profit": -841.4826000000002}, {"Order Date": "2014-08", "Profit": 5318.105}, {"Order Date": "2014-09", "Profit": 8328.0994}, {"Order Date": "2014-10", "Profit": 3448.2573}, {"Order Date": "2014-11", "Profit": 9292.1269}, {"Order Date": "2014-12", "Profit": 8983.5699}, {"Order Date": "2015-01", "Profit": -3281.007}, {"Order Date": "2015-02", "Profit": 2813.8508}, {"Order Date": "2015-03", "Profit": 9732.0978}, {"Order Date": "2015-04", "Profit": 4187.4962}, {"Order Date": "2015-05", "Profit": 4667.869}, {"Order Date": "2015-06", "Profit": 3335.5572}, {"Order Date": "2015-07", "Profit": 3288.6483}, {"Order Date": "2015-08", "Profit": 5355.8084}, {"Order Date": "2015-09", "Profit": 8209.1627}, {"Order Date": "2015-10", "Profit": 2817.366}, {"Order Date": "2015-11", "Profit": 12474.7884}, {"Order Date": "2015-12", "Profit": 8016.9659}, {"Order Date": "2016-01", "Profit": 2824.8233}, {"Order Date": "2016-02", "Profit": 5004.5795}, {"Order Date": "2016-03", "Profit": 3611.9680000000003}, {"Order Date": "2016-04", "Profit": 2977.8149}, {"Order Date": "2016-05", "Profit": 8662.1464}, {"Order Date": "2016-06", "Profit": 4750.3781}, {"Order Date": "2016-07", "Profit": 4432.8778999999995}, {"Order Date": "2016-08", "Profit": 2062.0693}, {"Order Date": "2016-09", "Profit": 9328.6576}, {"Order Date": "2016-10", "Profit": 16243.142500000002}, {"Order Date": "2016-11", "Profit": 4011.4075}, {"Order Date": "2016-12", "Profit": 17885.3093}, {"Order Date": "2017-01", "Profit": 7140.4391}, {"Order Date": "2017-02", "Profit": 1613.8719999999998}, {"Order Date": "2017-03", "Profit": 14751.891500000002}, {"Order Date": "2017-04", "Profit": 933.2899999999998}, {"Order Date": "2017-05", "Profit": 6342.5828}, {"Order Date": "2017-06", "Profit": 8223.3357}, {"Order Date": "2017-07", "Profit": 6952.6212}, {"Order Date": "2017-08", "Profit": 9040.9557}, {"Order Date": "2017-09", "Profit": 10991.5556}, {"Order Date": "2017-10", "Profit": 9275.2755}, {"Order Date": "2017-11", "Profit": 9690.1037}, {"Order Date": "2017-12", "Profit": 8483.346800000001}], "category": [{"Category": "Furniture", "Sales": 741999.7953}, {"Category": "Office Supplies", "Sales": 719047.032}, {"Category": "Technology", "Sales": 836154.033}], "segment": [{"Segment": "Consumer", "Sales": 1161401.345}, {"Segment": "Corporate", "Sales": 706146.3668}, {"Segment": "Home Office", "Sales": 429653.1485}], "region": [{"Region": "Central", "Profit": 39706.3625, "Health": "Healthy"}, {"Region": "East", "Profit": 91522.78, "Health": "Healthy"}, {"Region": "South", "Profit": 46749.4303, "Health": "Healthy"}, {"Region": "West", "Profit": 108418.4489, "Health": "Healthy"}], "city": [{"City": "New York City", "Sales": 256368.161}, {"City": "Los Angeles", "Sales": 175851.34100000001}, {"City": "Seattle", "Sales": 119540.742}, {"City": "San Francisco", "Sales": 112669.092}, {"City": "Philadelphia", "Sales": 109077.013}, {"City": "Houston", "Sales": 64504.7604}, {"City": "Chicago", "Sales": 48539.541}, {"City": "San Diego", "Sales": 47521.029}, {"City": "Jacksonville", "Sales": 44713.183}, {"City": "Springfield", "Sales": 43054.342}], "state": [{"State": "California", "Sales": 457687.6315}, {"State": "New York", "Sales": 310876.271}, {"State": "Texas", "Sales": 170188.0458}, {"State": "Washington", "Sales": 138641.27}, {"State": "Pennsylvania", "Sales": 116511.914}, {"State": "Florida", "Sales": 89473.708}, {"State": "Illinois", "Sales": 80166.101}, {"State": "Ohio", "Sales": 78258.136}, {"State": "Michigan", "Sales": 76269.614}, {"State": "Virginia", "Sales": 70636.72}, {"State": "North Carolina", "Sales": 55603.164}, {"State": "Indiana", "Sales": 53555.36}, {"State": "Georgia", "Sales": 49095.84}, {"State": "Kentucky", "Sales": 36591.75}, {"State": "New Jersey", "Sales": 35764.312}, {"State": "Arizona", "Sales": 35282.001}, {"State": "Wisconsin", "Sales": 32114.61}, {"State": "Colorado", "Sales": 32108.118}, {"State": "Tennessee", "Sales": 30661.873}, {"State": "Minnesota", "Sales": 29863.15}, {"State": "Massachusetts", "Sales": 28634.434}, {"State": "Delaware", "Sales": 27451.069}, {"State": "Maryland", "Sales": 23705.523}, {"State": "Rhode Island", "Sales": 22627.956}, {"State": "Missouri", "Sales": 22205.15}, {"State": "Oklahoma", "Sales": 19683.39}, {"State": "Alabama", "Sales": 19510.64}, {"State": "Oregon", "Sales": 17431.15}, {"State": "Nevada", "Sales": 16729.102}, {"State": "Connecticut", "Sales": 13384.357}, {"State": "Arkansas", "Sales": 11678.13}, {"State": "Utah", "Sales": 11220.056}, {"State": "Mississippi", "Sales": 10771.34}, {"State": "Louisiana", "Sales": 9217.03}, {"State": "Vermont", "Sales": 8929.369999999999}, {"State": "South Carolina", "Sales": 8481.71}, {"State": "Nebraska", "Sales": 7464.93}, {"State": "New Hampshire", "Sales": 7292.524}, {"State": "Montana", "Sales": 5589.352}, {"State": "New Mexico", "Sales": 4783.522}, {"State": "Iowa", "Sales": 4579.76}, {"State": "Idaho", "Sales": 4382.486}, {"State": "Kansas", "Sales": 2914.31}, {"State": "District of Columbia", "Sales": 2865.02}, {"State": "Wyoming", "Sales": 1603.136}, {"State": "South Dakota", "Sales": 1315.56}, {"State": "Maine", "Sales": 1270.53}, {"State": "West Virginia", "Sales": 1209.824}, {"State": "North Dakota", "Sales": 919.91}], "growth": [{"Month": "2014-01", "Growth": 0.0}, {"Month": "2014-02", "Growth": -68.25226287052058}, {"Month": "2014-03", "Growth": 1132.1314093345593}, {"Month": "2014-04", "Growth": -49.192256509484324}, {"Month": "2014-05", "Growth": -16.42340109300664}, {"Month": "2014-06", "Growth": 46.290205290556564}, {"Month": "2014-07", "Growth": -1.8752195612656286}, {"Month": "2014-08", "Growth": -17.78369943457615}, {"Month": "2014-09", "Growth": 193.0093448393688}, {"Month": "2014-10", "Growth": -61.53776969747472}, {"Month": "2014-11", "Growth": 149.98484805756885}, {"Month": "2014-12", "Growth": -11.551881527782836}, {"Month": "2015-01", "Growth": -73.867404634056}, {"Month": "2015-02", "Growth": -34.239235804653525}, {"Month": "2015-03", "Growth": 224.0307943555786}, {"Month": "2015-04", "Growth": -11.700185961708865}, {"Month": "2015-05", "Growth": -11.883308154123407}, {"Month": "2015-06", "Growth": -17.70360414442782}, {"Month": "2015-07", "Growth": 16.00188036661423}, {"Month": "2015-08", "Growth": 28.273649611120312}, {"Month": "2015-09", "Growth": 75.06460088729973}, {"Month": "2015-10", "Growth": -51.38249525302822}, {"Month": "2015-11", "Growth": 141.91290738218166}, {"Month": "2015-12", "Growth": -1.3860823585346016}, {"Month": "2016-01", "Growth": -75.2501207922829}, {"Month": "2016-02", "Growth": 23.925178121968614}, {"Month": "2016-03", "Growth": 125.05892927899023}, {"Month": "2016-04", "Growth": -25.07128807160276}, {"Month": "2016-05", "Growth": 47.06495650236635}, {"Month": "2016-06", "Growth": -29.20487372298822}, {"Month": "2016-07", "Growth": -2.6833151673036904}, {"Month": "2016-08", "Growth": -20.749315819996074}, {"Month": "2016-09", "Growth": 135.9284647911178}, {"Month": "2016-10", "Growth": -18.692651199468536}, {"Month": "2016-11", "Growth": 33.045679309881784}, {"Month": "2016-12", "Growth": 22.146633725568844}, {"Month": "2017-01", "Growth": -54.66823935572231}, {"Month": "2017-02", "Growth": -53.83102333804717}, {"Month": "2017-03", "Growth": 189.99539897609856}, {"Month": "2017-04", "Growth": -37.96487763268058}, {"Month": "2017-05", "Growth": 21.19180879689233}, {"Month": "2017-06", "Growth": 19.702658746232714}, {"Month": "2017-07", "Growth": -14.565984021920986}, {"Month": "2017-08", "Growth": 39.449248610652575}, {"Month": "2017-09", "Growth": 39.203764053509516}, {"Month": "2017-10", "Growth": -11.483001309757423}, {"Month": "2017-11", "Growth": 52.291734008835135}, {"Month": "2017-12", "Growth": -29.22679770607861}], "customers": [{"Customer Name": "Sean Miller", "Segment": "Home Office", "Sales": 25043.05}, {"Customer Name": "Tamara Chand", "Segment": "Corporate", "Sales": 19052.218}, {"Customer Name": "Raymond Buch", "Segment": "Consumer", "Sales": 15117.339}, {"Customer Name": "Tom Ashbrook", "Segment": "Home Office", "Sales": 14595.62}, {"Customer Name": "Adrian Barton", "Segment": "Consumer", "Sales": 14473.570999999998}, {"Customer Name": "Ken Lonsdale", "Segment": "Consumer", "Sales": 14175.229000000001}, {"Customer Name": "Sanjit Chand", "Segment": "Consumer", "Sales": 14142.333999999999}, {"Customer Name": "Hunter Lopez", "Segment": "Consumer", "Sales": 12873.297999999999}, {"Customer Name": "Sanjit Engle", "Segment": "Consumer", "Sales": 12209.438000000002}, {"Customer Name": "Christopher Conant", "Segment": "Consumer", "Sales": 12129.072000000002}], "products": [{"Product Name": "Staples", "Category": "Office Supplies", "Quantity": 215}, {"Product Name": "Staple envelope", "Category": "Office Supplies", "Quantity": 170}, {"Product Name": "Easy-staple paper", "Category": "Office Supplies", "Quantity": 150}, {"Product Name": "Staples in misc. colors", "Category": "Office Supplies", "Quantity": 86}, {"Product Name": "KI Adjustable-Height Table", "Category": "Furniture", "Quantity": 74}, {"Product Name": "Avery Non-Stick Binders", "Category": "Office Supplies", "Quantity": 71}, {"Product Name": "Storex Dura Pro Binders", "Category": "Office Supplies", "Quantity": 71}, {"Product Name": "GBC Premium Transparent Covers with Diagonal Lined Pattern", "Category": "Office Supplies", "Quantity": 67}, {"Product Name": "Situations Contoured Folding Chairs, 4/Set", "Category": "Furniture", "Quantity": 64}, {"Product Name": "Staple-based wall hangings", "Category": "Furniture", "Quantity": 62}], "totalSales": 2297200.8603, "totalProfit": 286397.0217, "anomalies": [{"Month": "2014-02", "Sales": 4519.892, "Type": "Drop", "ZScore": -1.72}, {"Month": "2016-12", "Sales": 96999.043, "Type": "Spike", "ZScore": 1.95}, {"Month": "2017-09", "Sales": 87866.652, "Type": "Spike", "ZScore": 1.59}, {"Month": "2017-11", "Sales": 118447.825, "Type": "Spike", "ZScore": 2.8}]};
+const ND1={"yoy": {"2014": {"1": 14236.9, "2": 4519.89, "3": 55691.01, "4": 28295.35, "5": 23648.29, "6": 34595.13, "7": 33946.39, "8": 27909.47, "9": 81777.35, "10": 31453.39, "11": 78628.72, "12": 69545.62}, "2015": {"1": 18174.08, "2": 11951.41, "3": 38726.25, "4": 34195.21, "5": 30131.69, "6": 24797.29, "7": 28765.33, "8": 36898.33, "9": 64595.92, "10": 31404.92, "11": 75972.56, "12": 74919.52}, "2016": {"1": 18542.49, "2": 22978.81, "3": 51715.88, "4": 38750.04, "5": 56987.73, "6": 40344.53, "7": 39261.96, "8": 31115.37, "9": 73410.02, "10": 59687.75, "11": 79411.97, "12": 96999.04}, "2017": {"1": 43971.37, "2": 20301.13, "3": 58872.35, "4": 36521.54, "5": 44261.11, "6": 52981.73, "7": 45264.42, "8": 63120.89, "9": 87866.65, "10": 77776.92, "11": 118447.82, "12": 83829.32}}, "heatmap": [{"year": 2014, "month": 1, "sales": 14236.9}, {"year": 2014, "month": 2, "sales": 4519.89}, {"year": 2014, "month": 3, "sales": 55691.01}, {"year": 2014, "month": 4, "sales": 28295.35}, {"year": 2014, "month": 5, "sales": 23648.29}, {"year": 2014, "month": 6, "sales": 34595.13}, {"year": 2014, "month": 7, "sales": 33946.39}, {"year": 2014, "month": 8, "sales": 27909.47}, {"year": 2014, "month": 9, "sales": 81777.35}, {"year": 2014, "month": 10, "sales": 31453.39}, {"year": 2014, "month": 11, "sales": 78628.72}, {"year": 2014, "month": 12, "sales": 69545.62}, {"year": 2015, "month": 1, "sales": 18174.08}, {"year": 2015, "month": 2, "sales": 11951.41}, {"year": 2015, "month": 3, "sales": 38726.25}, {"year": 2015, "month": 4, "sales": 34195.21}, {"year": 2015, "month": 5, "sales": 30131.69}, {"year": 2015, "month": 6, "sales": 24797.29}, {"year": 2015, "month": 7, "sales": 28765.33}, {"year": 2015, "month": 8, "sales": 36898.33}, {"year": 2015, "month": 9, "sales": 64595.92}, {"year": 2015, "month": 10, "sales": 31404.92}, {"year": 2015, "month": 11, "sales": 75972.56}, {"year": 2015, "month": 12, "sales": 74919.52}, {"year": 2016, "month": 1, "sales": 18542.49}, {"year": 2016, "month": 2, "sales": 22978.81}, {"year": 2016, "month": 3, "sales": 51715.88}, {"year": 2016, "month": 4, "sales": 38750.04}, {"year": 2016, "month": 5, "sales": 56987.73}, {"year": 2016, "month": 6, "sales": 40344.53}, {"year": 2016, "month": 7, "sales": 39261.96}, {"year": 2016, "month": 8, "sales": 31115.37}, {"year": 2016, "month": 9, "sales": 73410.02}, {"year": 2016, "month": 10, "sales": 59687.75}, {"year": 2016, "month": 11, "sales": 79411.97}, {"year": 2016, "month": 12, "sales": 96999.04}, {"year": 2017, "month": 1, "sales": 43971.37}, {"year": 2017, "month": 2, "sales": 20301.13}, {"year": 2017, "month": 3, "sales": 58872.35}, {"year": 2017, "month": 4, "sales": 36521.54}, {"year": 2017, "month": 5, "sales": 44261.11}, {"year": 2017, "month": 6, "sales": 52981.73}, {"year": 2017, "month": 7, "sales": 45264.42}, {"year": 2017, "month": 8, "sales": 63120.89}, {"year": 2017, "month": 9, "sales": 87866.65}, {"year": 2017, "month": 10, "sales": 77776.92}, {"year": 2017, "month": 11, "sales": 118447.82}, {"year": 2017, "month": 12, "sales": 83829.32}], "subcategory": [{"name": "Accessories", "category": "Technology", "sales": 167380.32, "profit": 41936.64, "quantity": 2976}, {"name": "Appliances", "category": "Office Supplies", "sales": 107532.16, "profit": 18138.01, "quantity": 1729}, {"name": "Art", "category": "Office Supplies", "sales": 27118.79, "profit": 6527.79, "quantity": 3000}, {"name": "Binders", "category": "Office Supplies", "sales": 203412.73, "profit": 30221.76, "quantity": 5974}, {"name": "Bookcases", "category": "Furniture", "sales": 114880.0, "profit": -3472.56, "quantity": 868}, {"name": "Chairs", "category": "Furniture", "sales": 328449.1, "profit": 26590.17, "quantity": 2356}, {"name": "Copiers", "category": "Technology", "sales": 149528.03, "profit": 55617.82, "quantity": 234}, {"name": "Envelopes", "category": "Office Supplies", "sales": 16476.4, "profit": 6964.18, "quantity": 906}, {"name": "Fasteners", "category": "Office Supplies", "sales": 3024.28, "profit": 949.52, "quantity": 914}, {"name": "Furnishings", "category": "Furniture", "sales": 91705.16, "profit": 13059.14, "quantity": 3563}, {"name": "Labels", "category": "Office Supplies", "sales": 12486.31, "profit": 5546.25, "quantity": 1400}, {"name": "Machines", "category": "Technology", "sales": 189238.63, "profit": 3384.76, "quantity": 440}, {"name": "Paper", "category": "Office Supplies", "sales": 78479.21, "profit": 34053.57, "quantity": 5178}, {"name": "Phones", "category": "Technology", "sales": 330007.05, "profit": 44515.73, "quantity": 3289}, {"name": "Storage", "category": "Office Supplies", "sales": 223843.61, "profit": 21278.83, "quantity": 3158}, {"name": "Supplies", "category": "Office Supplies", "sales": 46673.54, "profit": -1189.1, "quantity": 647}, {"name": "Tables", "category": "Furniture", "sales": 206965.53, "profit": -17725.48, "quantity": 1241}], "losers": [{"name": "Cubify CubeX 3D Printer Double Head Print", "category": "Technology", "subcat": "Machines", "profit": -8879.97}, {"name": "Lexmark MX611dhe Monochrome Laser Printer", "category": "Technology", "subcat": "Machines", "profit": -4589.97}, {"name": "Cubify CubeX 3D Printer Triple Head Print", "category": "Technology", "subcat": "Machines", "profit": -3839.99}, {"name": "Chromcraft Bull-Nose Wood Oval Conference Tables & Bases", "category": "Furniture", "subcat": "Tables", "profit": -2876.12}, {"name": "Bush Advantage Collection Racetrack Conference Table", "category": "Furniture", "subcat": "Tables", "profit": -1934.4}, {"name": "GBC DocuBind P400 Electric Binding System", "category": "Office Supplies", "subcat": "Binders", "profit": -1878.17}, {"name": "Cisco TelePresence System EX90 Videoconferencing Unit", "category": "Technology", "subcat": "Machines", "profit": -1811.08}, {"name": "Martin Yale Chadless Opener Electric Letter Opener", "category": "Office Supplies", "subcat": "Supplies", "profit": -1299.18}, {"name": "Balt Solid Wood Round Tables", "category": "Furniture", "subcat": "Tables", "profit": -1201.06}, {"name": "BoxOffice By Design Rectangular and Half-Moon Meeting Room Tables", "category": "Furniture", "subcat": "Tables", "profit": -1148.44}, {"name": "Riverside Furniture Oval Coffee Table, Oval End Table, End Table with Drawer", "category": "Furniture", "subcat": "Tables", "profit": -1147.4}, {"name": "Epson TM-T88V Direct Thermal Printer - Monochrome - Desktop", "category": "Technology", "subcat": "Machines", "profit": -1057.23}, {"name": "Hon 2090 \u0093Pillow Soft\u0094 Series Mid Back Swivel/Tilt Chairs", "category": "Furniture", "subcat": "Chairs", "profit": -989.05}, {"name": "O'Sullivan 4-Shelf Bookcase in Odessa Pine", "category": "Furniture", "subcat": "Bookcases", "profit": -975.1}, {"name": "Bretford \u0093Just In Time\u0094 Height-Adjustable Multi-Task Work Tables", "category": "Furniture", "subcat": "Tables", "profit": -964.19}], "stateProfit": [{"state": "Alabama", "sales": 19510.64, "profit": 5786.83}, {"state": "Arizona", "sales": 35282.0, "profit": -3427.92}, {"state": "Arkansas", "sales": 11678.13, "profit": 4008.69}, {"state": "California", "sales": 457687.63, "profit": 76381.39}, {"state": "Colorado", "sales": 32108.12, "profit": -6527.86}, {"state": "Connecticut", "sales": 13384.36, "profit": 3511.49}, {"state": "Delaware", "sales": 27451.07, "profit": 9977.37}, {"state": "District of Columbia", "sales": 2865.02, "profit": 1059.59}, {"state": "Florida", "sales": 89473.71, "profit": -3399.3}, {"state": "Georgia", "sales": 49095.84, "profit": 16250.04}, {"state": "Idaho", "sales": 4382.49, "profit": 826.72}, {"state": "Illinois", "sales": 80166.1, "profit": -12607.89}, {"state": "Indiana", "sales": 53555.36, "profit": 18382.94}, {"state": "Iowa", "sales": 4579.76, "profit": 1183.81}, {"state": "Kansas", "sales": 2914.31, "profit": 836.44}, {"state": "Kentucky", "sales": 36591.75, "profit": 11199.7}, {"state": "Louisiana", "sales": 9217.03, "profit": 2196.1}, {"state": "Maine", "sales": 1270.53, "profit": 454.49}, {"state": "Maryland", "sales": 23705.52, "profit": 7031.18}, {"state": "Massachusetts", "sales": 28634.43, "profit": 6785.5}, {"state": "Michigan", "sales": 76269.61, "profit": 24463.19}, {"state": "Minnesota", "sales": 29863.15, "profit": 10823.19}, {"state": "Mississippi", "sales": 10771.34, "profit": 3172.98}, {"state": "Missouri", "sales": 22205.15, "profit": 6436.21}, {"state": "Montana", "sales": 5589.35, "profit": 1833.33}, {"state": "Nebraska", "sales": 7464.93, "profit": 2037.09}, {"state": "Nevada", "sales": 16729.1, "profit": 3316.77}, {"state": "New Hampshire", "sales": 7292.52, "profit": 1706.5}, {"state": "New Jersey", "sales": 35764.31, "profit": 9772.91}, {"state": "New Mexico", "sales": 4783.52, "profit": 1157.12}, {"state": "New York", "sales": 310876.27, "profit": 74038.55}, {"state": "North Carolina", "sales": 55603.16, "profit": -7490.91}, {"state": "North Dakota", "sales": 919.91, "profit": 230.15}, {"state": "Ohio", "sales": 78258.14, "profit": -16971.38}, {"state": "Oklahoma", "sales": 19683.39, "profit": 4853.96}, {"state": "Oregon", "sales": 17431.15, "profit": -1190.47}, {"state": "Pennsylvania", "sales": 116511.91, "profit": -15559.96}, {"state": "Rhode Island", "sales": 22627.96, "profit": 7285.63}, {"state": "South Carolina", "sales": 8481.71, "profit": 1769.06}, {"state": "South Dakota", "sales": 1315.56, "profit": 394.83}, {"state": "Tennessee", "sales": 30661.87, "profit": -5341.69}, {"state": "Texas", "sales": 170188.05, "profit": -25729.36}, {"state": "Utah", "sales": 11220.06, "profit": 2546.53}, {"state": "Vermont", "sales": 8929.37, "profit": 2244.98}, {"state": "Virginia", "sales": 70636.72, "profit": 18597.95}, {"state": "Washington", "sales": 138641.27, "profit": 33402.65}, {"state": "West Virginia", "sales": 1209.82, "profit": 185.92}, {"state": "Wisconsin", "sales": 32114.61, "profit": 8401.8}, {"state": "Wyoming", "sales": 1603.14, "profit": 100.2}]};
+const ND2={"topProfitProducts": [{"name": "Canon imageCLASS 2200 Advanced Copier", "category": "Technology", "subcat": "Copiers", "profit": 25199.93}, {"name": "Fellowes PB500 Electric Punch Plastic Comb Binding Machine with Manual Bind", "category": "Office Supplies", "subcat": "Binders", "profit": 7753.04}, {"name": "Hewlett Packard LaserJet 3310 Copier", "category": "Technology", "subcat": "Copiers", "profit": 6983.88}, {"name": "Canon PC1060 Personal Laser Copier", "category": "Technology", "subcat": "Copiers", "profit": 4570.93}, {"name": "HP Designjet T520 Inkjet Large Format Printer - 24\" Color", "category": "Technology", "subcat": "Machines", "profit": 4094.98}, {"name": "Ativa V4110MDD Micro-Cut Shredder", "category": "Technology", "subcat": "Machines", "profit": 3772.95}, {"name": "3D Systems Cube Printer, 2nd Generation, Magenta", "category": "Technology", "subcat": "Machines", "profit": 3717.97}, {"name": "Plantronics Savi W720 Multi-Device Wireless Headset System", "category": "Technology", "subcat": "Accessories", "profit": 3696.28}, {"name": "Ibico EPK-21 Electric Binding System", "category": "Office Supplies", "subcat": "Binders", "profit": 3345.28}, {"name": "Zebra ZM400 Thermal Label Printer", "category": "Technology", "subcat": "Machines", "profit": 3343.54}], "clvDist": [{"bucket": "<$500", "count": 73}, {"bucket": "$500\u20131K", "count": 94}, {"bucket": "$1K\u20132K", "count": 186}, {"bucket": "$2K\u20135K", "count": 323}, {"bucket": "$5K\u201310K", "count": 97}, {"bucket": "$10K+", "count": 20}], "discountImpact": [{"name": "Accessories", "discount": 7.8, "margin": 21.8}, {"name": "Appliances", "discount": 16.7, "margin": -15.7}, {"name": "Art", "discount": 7.5, "margin": 25.2}, {"name": "Binders", "discount": 37.2, "margin": -20.0}, {"name": "Bookcases", "discount": 21.1, "margin": -12.7}, {"name": "Chairs", "discount": 17.0, "margin": 4.4}, {"name": "Copiers", "discount": 16.2, "margin": 31.7}, {"name": "Envelopes", "discount": 8.0, "margin": 42.3}, {"name": "Fasteners", "discount": 8.2, "margin": 29.9}, {"name": "Furnishings", "discount": 13.8, "margin": 13.7}, {"name": "Labels", "discount": 6.9, "margin": 43.0}, {"name": "Machines", "discount": 30.6, "margin": -7.2}, {"name": "Paper", "discount": 7.5, "margin": 42.6}, {"name": "Phones", "discount": 15.5, "margin": 11.9}, {"name": "Storage", "discount": 7.5, "margin": 8.9}, {"name": "Supplies", "discount": 7.7, "margin": 11.2}, {"name": "Tables", "discount": 26.1, "margin": -14.8}], "shipMode": [{"mode": "First Class", "days": 2.18}, {"mode": "Same Day", "days": 0.04}, {"mode": "Second Class", "days": 3.24}, {"mode": "Standard Class", "days": 5.01}], "subROS": [{"name": "Labels", "category": "Office Supplies", "ros": 44.4, "sales": 12486.31, "profit": 5546.25}, {"name": "Paper", "category": "Office Supplies", "ros": 43.4, "sales": 78479.21, "profit": 34053.57}, {"name": "Envelopes", "category": "Office Supplies", "ros": 42.3, "sales": 16476.4, "profit": 6964.18}, {"name": "Copiers", "category": "Technology", "ros": 37.2, "sales": 149528.03, "profit": 55617.82}, {"name": "Fasteners", "category": "Office Supplies", "ros": 31.4, "sales": 3024.28, "profit": 949.52}, {"name": "Accessories", "category": "Technology", "ros": 25.1, "sales": 167380.32, "profit": 41936.64}, {"name": "Art", "category": "Office Supplies", "ros": 24.1, "sales": 27118.79, "profit": 6527.79}, {"name": "Appliances", "category": "Office Supplies", "ros": 16.9, "sales": 107532.16, "profit": 18138.01}, {"name": "Binders", "category": "Office Supplies", "ros": 14.9, "sales": 203412.73, "profit": 30221.76}, {"name": "Furnishings", "category": "Furniture", "ros": 14.2, "sales": 91705.16, "profit": 13059.14}, {"name": "Phones", "category": "Technology", "ros": 13.5, "sales": 330007.05, "profit": 44515.73}, {"name": "Storage", "category": "Office Supplies", "ros": 9.5, "sales": 223843.61, "profit": 21278.83}, {"name": "Chairs", "category": "Furniture", "ros": 8.1, "sales": 328449.1, "profit": 26590.17}, {"name": "Machines", "category": "Technology", "ros": 1.8, "sales": 189238.63, "profit": 3384.76}, {"name": "Supplies", "category": "Office Supplies", "ros": -2.5, "sales": 46673.54, "profit": -1189.1}, {"name": "Bookcases", "category": "Furniture", "ros": -3.0, "sales": 114880.0, "profit": -3472.56}, {"name": "Tables", "category": "Furniture", "ros": -8.6, "sales": 206965.53, "profit": -17725.48}]};
+
+/* ─── Helpers ─── */
+const fmt = n => {
+  const a = Math.abs(n);
+  if (a >= 1e6) return '$' + (n/1e6).toFixed(2) + 'M';
+  if (a >= 1e3) return '$' + (n/1e3).toFixed(1) + 'K';
+  return '$' + Math.round(n).toLocaleString();
+};
+const fmtK = n => Math.abs(n) >= 1e3 ? (n/1e3).toFixed(0)+'K' : String(Math.round(n));
+const trunc = (s, n) => s.length > n ? s.slice(0, n) + '…' : s;
+
+/* ─── Dates ─── */
+const now = new Date();
+document.getElementById('dateLine').textContent = now.toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+document.getElementById('genLine').textContent = 'Generated at ' + now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+
+/* ─── KPIs ─── */
+const ts = D.totalSales, tp = D.totalProfit;
+document.getElementById('kRev').textContent = fmt(ts);
+document.getElementById('kAvg').textContent = fmt(ts / D.sales.length);
+document.getElementById('kPro').textContent = fmt(tp);
+document.getElementById('kMar').textContent = (tp/ts*100).toFixed(1) + '%';
+
+/* ─── Exec banner ─── */
+const topReg = [...D.region].sort((a,b)=>b.Profit-a.Profit)[0].Region;
+const topSeg = [...D.segment].sort((a,b)=>b.Sales-a.Sales)[0].Segment;
+document.getElementById('execText').textContent = `Top performing region is ${topReg}. Strongest customer segment is ${topSeg}.`;
+document.getElementById('execAnom').textContent = D.anomalies.length
+  ? '⚠  ' + D.anomalies.map(a=>`${a.Type} in ${a.Month}`).join('  ·  ')
+  : '✓  No significant anomalies detected.';
+const score = tp < 0 ? 'Poor' : tp < ts*.1 ? 'Moderate' : 'Good';
+const hEl = document.getElementById('healthVal');
+hEl.textContent = score;
+hEl.style.color = score==='Good'?'#1a9e6e':score==='Moderate'?'#c07020':'#c03030';
+
+/* ─── Chart.js global defaults ─── */
+Chart.defaults.font.family = "'Inter', sans-serif";
+
+
+// All charts use responsive:false with explicit width/height on canvas elements
+// No dynamic sizing needed
+Chart.defaults.font.size   = 8.5;
+Chart.defaults.color       = '#7a8599';
+
+const GD = { color: 'rgba(20,30,60,0.06)', drawBorder: false };
+const TK = { color: '#8090b0', font: { size: 8 }, padding: 3 };
+const TT = {
+  backgroundColor: '#0c1526', borderColor: 'rgba(196,160,82,.4)', borderWidth: 1,
+  padding: 8, titleColor: '#eef1f8', bodyColor: '#aab4cc',
+  titleFont: { size: 9, weight: '600' }, bodyFont: { size: 8 }
+};
+const SC = { x:{ grid:GD, ticks:TK }, y:{ grid:GD, ticks:TK } };
+const NL = { display: false };
+const PAL = ['#5b9fd4','#c4a052','#5cbd9a','#e87070','#9b7fe8','#e8a844','#4dc8e0','#e06090','#70d4a0','#a070d4'];
+const CATC = { Furniture:'#e87070', 'Office Supplies':'#c4a052', Technology:'#5b9fd4' };
+
+function grad(ctx, hex, a=0.15) {
+  const [r,g,b] = [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+  const gr = ctx.createLinearGradient(0,0,0,260);
+  gr.addColorStop(0, `rgba(${r},${g},${b},${a})`);
+  gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  return gr;
+}
+
+const PROPHET_SALES  = [{"ds": "2018-01", "yhat": 37287.07, "yhat_lower": 28636.6, "yhat_upper": 46328.38}, {"ds": "2018-02", "yhat": 20089.4, "yhat_lower": 11426.93, "yhat_upper": 29029.85}, {"ds": "2018-03", "yhat": 73874.46, "yhat_lower": 64419.24, "yhat_upper": 82431.89}, {"ds": "2018-04", "yhat": 51049.77, "yhat_lower": 41550.87, "yhat_upper": 60320.53}, {"ds": "2018-05", "yhat": 50700.16, "yhat_lower": 41770.44, "yhat_upper": 59920.89}, {"ds": "2018-06", "yhat": 53842.94, "yhat_lower": 44727.96, "yhat_upper": 62107.13}];
+const PROPHET_PROFIT = [{"ds": "2018-01", "yhat": 6206.76, "yhat_lower": 3494.32, "yhat_upper": 9111.54}, {"ds": "2018-02", "yhat": 5159.89, "yhat_lower": 2420.7, "yhat_upper": 7678.42}, {"ds": "2018-03", "yhat": 10582.7, "yhat_lower": 7826.83, "yhat_upper": 13536.43}, {"ds": "2018-04", "yhat": 6410.59, "yhat_lower": 3699.9, "yhat_upper": 9063.65}, {"ds": "2018-05", "yhat": 8081.81, "yhat_lower": 5260.8, "yhat_upper": 10725.94}, {"ds": "2018-06", "yhat": 8307.74, "yhat_lower": 5525.79, "yhat_upper": 11126.29}];
+
+/* ══ 1. Sales + Forecast ══ */
+(()=>{
+  const ctx = document.getElementById('salesChart').getContext('2d');
+  const labels = D.sales.map(d=>d['Order Date']);
+  const vals   = D.sales.map(d=>d.Sales);
+  const n = vals.length;
+  const fL = PROPHET_SALES.map(d=>d.ds);
+  const fV = PROPHET_SALES.map(d=>d.yhat);
+  const fLower = PROPHET_SALES.map(d=>d.yhat_lower);
+  const fUpper = PROPHET_SALES.map(d=>d.yhat_upper);
+  const aL=[...labels,...fL];
+  const hD=[...vals,fV[0],...new Array(fV.length-1).fill(null)];
+  const fD=[...new Array(n-1).fill(null),vals[n-1],...fV];
+  const bandU=[...new Array(n).fill(null),...fUpper];
+  const bandL=[...new Array(n).fill(null),...fLower];
+  const aD=new Array(aL.length).fill(null);
+  D.anomalies.forEach(a=>{const i=labels.indexOf(a.Month);if(i!==-1)aD[i]=vals[i];});
+  new Chart(ctx,{type:'line',data:{labels:aL,datasets:[
+    {label:'Historical',data:hD,borderColor:'#5b9fd4',borderWidth:2,backgroundColor:grad(ctx,'#5b9fd4'),fill:true,tension:.35,pointRadius:0},
+    {label:'Forecast (Prophet)',data:fD,borderColor:'#c4a052',borderWidth:1.8,borderDash:[5,4],backgroundColor:grad(ctx,'#c4a052',.07),fill:true,tension:.35,pointRadius:0},
+    {label:'Upper band',data:bandU,borderColor:'transparent',backgroundColor:'rgba(196,160,82,0.10)',fill:'+1',pointRadius:0,tension:.35},
+    {label:'Lower band',data:bandL,borderColor:'transparent',backgroundColor:'rgba(196,160,82,0.10)',fill:false,pointRadius:0,tension:.35},
+    {label:'Anomaly',data:aD,type:'scatter',pointRadius:5,pointBackgroundColor:'#5cbd9a',pointBorderColor:'#fff',pointBorderWidth:1.5,showLine:false}
+  ]},options:{responsive:false,maintainAspectRatio:false,
+    plugins:{legend:{display:true,position:'top',labels:{color:'#8090b0',font:{size:8.5},padding:10,usePointStyle:true,pointStyleWidth:6,filter:i=>i.text!=='Upper band'&&i.text!=='Lower band'}},tooltip:{...TT,callbacks:{label:c=>c.dataset.label==='Upper band'||c.dataset.label==='Lower band'?null:c.parsed.y!=null?' '+fmt(c.parsed.y):null}}},
+    scales:{x:{grid:GD,ticks:{...TK,maxTicksLimit:10}},y:{grid:GD,ticks:{...TK,callback:v=>'$'+fmtK(v)}}}}});
+})();
+
+/* ══ 2. Growth ══ */
+(()=>{
+  const ctx=document.getElementById('growthChart').getContext('2d');
+  new Chart(ctx,{type:'line',data:{labels:D.growth.map(x=>x.Month),datasets:[{data:D.growth.map(x=>x.Growth),borderColor:'#9b7fe8',borderWidth:1.8,backgroundColor:grad(ctx,'#9b7fe8',.13),fill:true,tension:.35,pointRadius:0}]},
+  options:{responsive:false,maintainAspectRatio:false,plugins:{legend:NL,tooltip:{...TT,callbacks:{label:c=>` ${c.parsed.y.toFixed(1)}%`}}},
+  scales:{x:{grid:GD,ticks:{...TK,maxTicksLimit:8}},y:{grid:GD,ticks:{...TK,callback:v=>v+'%'}}}}});
+})();
+
+/* ══ 3. Segment ══ */
+(()=>{
+  new Chart(document.getElementById('segChart'),{type:'doughnut',
+  data:{labels:D.segment.map(x=>x.Segment),datasets:[{data:D.segment.map(x=>x.Sales),backgroundColor:['#5b9fd4','#c4a052','#5cbd9a'],borderColor:'#fff',borderWidth:2,hoverOffset:4}]},
+  options:{responsive:false,maintainAspectRatio:false,cutout:'56%',
+  plugins:{legend:{display:true,position:'bottom',labels:{color:'#8090b0',font:{size:8.5},padding:8,usePointStyle:true,pointStyleWidth:6}},tooltip:{...TT,callbacks:{label:c=>` ${fmt(c.parsed)}`}}}}});
+})();
+
+/* ══ 4. Region ══ */
+(()=>{
+  const d=D.region;
+  new Chart(document.getElementById('regionChart'),{type:'bar',
+  data:{labels:d.map(x=>x.Region),datasets:[{data:d.map(x=>x.Profit),backgroundColor:d.map(x=>x.Health==='Risk'?'#e8707088':'#5cbd9a88'),hoverBackgroundColor:d.map(x=>x.Health==='Risk'?'#e87070':'#5cbd9a'),borderRadius:4}]},
+  options:{responsive:false,maintainAspectRatio:false,plugins:{legend:NL,tooltip:{...TT,callbacks:{label:c=>` ${fmt(c.parsed.y)}`}}},
+  scales:{x:{grid:GD,ticks:TK},y:{grid:GD,ticks:{...TK,callback:v=>'$'+fmtK(v)}}}}});
+})();
+
+/* ══ 5. Monthly Profit ══ */
+(()=>{
+  const ctx=document.getElementById('profitChart').getContext('2d');
+  new Chart(ctx,{type:'line',data:{labels:D.profit.map(x=>x['Order Date']),datasets:[{data:D.profit.map(x=>x.Profit),borderColor:'#5cbd9a',borderWidth:1.8,backgroundColor:grad(ctx,'#5cbd9a',.13),fill:true,tension:.35,pointRadius:0,segment:{borderColor:c=>c.p0.parsed.y<0?'#e87070':'#5cbd9a'}}]},
+  options:{responsive:false,maintainAspectRatio:false,plugins:{legend:NL,tooltip:{...TT,callbacks:{label:c=>` ${fmt(c.parsed.y)}`}}},
+  scales:{x:{grid:GD,ticks:{...TK,maxTicksLimit:8}},y:{grid:GD,ticks:{...TK,callback:v=>'$'+fmtK(v)}}}}});
+})();
+
+/* ══ 6. City ══ */
+(()=>{
+  new Chart(document.getElementById('cityChart'),{type:'bar',
+  data:{labels:D.city.map(x=>x.City),datasets:[{data:D.city.map(x=>x.Sales),backgroundColor:PAL.map(c=>c+'aa'),hoverBackgroundColor:PAL,borderRadius:3}]},
+  options:{responsive:false,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:NL,tooltip:{...TT,callbacks:{label:c=>` ${fmt(c.parsed.x)}`}}},
+  scales:{x:{grid:GD,ticks:{...TK,callback:v=>'$'+fmtK(v)}},y:{grid:{display:false},ticks:{...TK,font:{size:7.5}}}}}});
+})();
+
+/* ══ 7. State top 15 ══ */
+(()=>{
+  const d=D.state.slice(0,15);
+  new Chart(document.getElementById('stateChart'),{type:'bar',
+  data:{labels:d.map(x=>x.State),datasets:[{data:d.map(x=>x.Sales),backgroundColor:PAL.map(c=>c+'aa'),hoverBackgroundColor:PAL,borderRadius:3}]},
+  options:{responsive:false,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:NL,tooltip:{...TT,callbacks:{label:c=>` ${fmt(c.parsed.x)}`}}},
+  scales:{x:{grid:GD,ticks:{...TK,callback:v=>'$'+fmtK(v)}},y:{grid:{display:false},ticks:{...TK,font:{size:7.5}}}}}});
+})();
+
+/* ══ 8. YOY ══ */
+(()=>{
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const years=Object.keys(ND1.yoy).sort();
+  const YC=['#5b9fd4','#c4a052','#5cbd9a','#9b7fe8'];
+  new Chart(document.getElementById('yoyChart'),{type:'bar',
+  data:{labels:months,datasets:years.map((yr,i)=>({label:yr,data:months.map((_,m)=>ND1.yoy[yr][String(m+1)]||0),backgroundColor:YC[i]+'99',hoverBackgroundColor:YC[i],borderRadius:3}))},
+  options:{responsive:false,maintainAspectRatio:false,
+  plugins:{legend:{display:true,position:'top',labels:{color:'#8090b0',font:{size:8.5},padding:8,usePointStyle:true,pointStyleWidth:6}},tooltip:{...TT,callbacks:{label:c=>` ${c.dataset.label}: ${fmt(c.parsed.y)}`}}},
+  scales:{x:{grid:GD,ticks:TK},y:{grid:GD,ticks:{...TK,callback:v=>'$'+fmtK(v)}}}}});
+})();
+
+/* ══ 9. Heatmap ══ */
+(()=>{
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const years=[2014,2015,2016,2017];
+  const vals={};
+  ND1.heatmap.forEach(d=>{vals[`${d.year}-${d.month}`]=d.sales;});
+  const all=ND1.heatmap.map(d=>d.sales);
+  const minV=Math.min(...all), maxV=Math.max(...all);
+  function heatColor(v){
+    const t=(v-minV)/(maxV-minV);
+    const r=Math.round(210-t*80), g=Math.round(175-t*45), b=Math.round(100+t*60);
+    return `rgb(${r},${g},${b})`;
+  }
+  let t=`<table class="hm-table"><thead><tr><th>YEAR</th>`;
+  months.forEach(m=>t+=`<th>${m.toUpperCase()}</th>`);
+  t+=`</tr></thead><tbody>`;
+  years.forEach(yr=>{
+    t+=`<tr><td class="yr-label">${yr}</td>`;
+    months.forEach((_,mi)=>{
+      const v=vals[`${yr}-${mi+1}`]||0;
+      const bg=heatColor(v), dark=v>(maxV*.5);
+      t+=`<td style="background:${bg};color:${dark?'#1a0e00':'#fff'}">${v?'$'+(v/1000).toFixed(0)+'K':'—'}</td>`;
+    });
+    t+=`</tr>`;
+  });
+  t+=`</tbody></table>`;
+  document.getElementById('heatmapWrap').innerHTML=t;
+})();
+
+/* ══ 10. Bubble ══ */
+(()=>{
+  new Chart(document.getElementById('bubbleChart'),{type:'bubble',
+  data:{datasets:['Furniture','Office Supplies','Technology'].map(cat=>({
+    label:cat,
+    data:ND1.subcategory.filter(x=>x.category===cat).map(x=>({x:x.sales,y:x.profit,r:Math.max(4,Math.sqrt(x.quantity/10)),name:x.name})),
+    backgroundColor:CATC[cat]+'66',borderColor:CATC[cat],borderWidth:1
+  }))},
+  options:{responsive:false,maintainAspectRatio:false,
+  plugins:{legend:{display:true,position:'top',labels:{color:'#8090b0',font:{size:8},padding:8,usePointStyle:true,pointStyleWidth:6}},tooltip:{...TT,callbacks:{label:c=>[` ${c.raw.name}`,` Rev: ${fmt(c.raw.x)}`,` Profit: ${fmt(c.raw.y)}`]}}},
+  scales:{x:{grid:GD,ticks:{...TK,callback:v=>'$'+fmtK(v)},title:{display:true,text:'Revenue',color:'#8090b0',font:{size:8}}},
+          y:{grid:GD,ticks:{...TK,callback:v=>'$'+fmtK(v)},title:{display:true,text:'Profit',color:'#8090b0',font:{size:8}}}}}});
+})();
+
+/* ══ 11. State Profit ══ */
+(()=>{
+  const d=[...ND1.stateProfit].sort((a,b)=>b.profit-a.profit);
+  new Chart(document.getElementById('stateProfChart'),{type:'bar',
+  data:{labels:d.map(x=>x.state),datasets:[{data:d.map(x=>x.profit),backgroundColor:d.map(x=>x.profit>=0?'#5cbd9a88':'#e8707088'),hoverBackgroundColor:d.map(x=>x.profit>=0?'#5cbd9a':'#e87070'),borderRadius:2}]},
+  options:{responsive:false,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:NL,tooltip:{...TT,callbacks:{label:c=>{const v=c.parsed.x;return ` ${v>=0?'$'+fmtK(v):'-$'+fmtK(Math.abs(v))}`}}}},
+  scales:{x:{grid:GD,ticks:{...TK,callback:v=>(v<0?'-$':'$')+fmtK(Math.abs(v))}},y:{grid:{display:false},ticks:{...TK,font:{size:6.5}}}}}});
+})();
+
+/* ══ 12. Discount ══ */
+(()=>{
+  const d=[...ND2.discountImpact].sort((a,b)=>b.discount-a.discount);
+  new Chart(document.getElementById('discountChart'),{type:'bar',
+  data:{labels:d.map(x=>x.name),datasets:[
+    {label:'Avg Discount %',data:d.map(x=>x.discount),backgroundColor:'#9b7fe888',hoverBackgroundColor:'#9b7fe8',borderRadius:3,yAxisID:'yL'},
+    {label:'Avg Profit Margin %',data:d.map(x=>x.margin),backgroundColor:d.map(x=>x.margin>=0?'#5cbd9a88':'#e8707088'),hoverBackgroundColor:d.map(x=>x.margin>=0?'#5cbd9a':'#e87070'),borderRadius:3,yAxisID:'yR'}
+  ]},
+  options:{responsive:false,maintainAspectRatio:false,
+  plugins:{legend:{display:true,position:'top',labels:{color:'#8090b0',font:{size:8.5},padding:8,usePointStyle:true,pointStyleWidth:6}},tooltip:{...TT,callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y.toFixed(1)}%`}}},
+  scales:{x:{grid:GD,ticks:{...TK,font:{size:7.5}}},yL:{position:'left',grid:GD,ticks:{...TK,callback:v=>v+'%'},title:{display:true,text:'Discount %',color:'#9b7fe8',font:{size:7.5}}},yR:{position:'right',grid:{display:false},ticks:{...TK,callback:v=>v+'%'},title:{display:true,text:'Margin %',color:'#5cbd9a',font:{size:7.5}}}}}});
+})();
+
+/* ══ 13. Ship Mode ══ */
+(()=>{
+  const d=[...ND2.shipMode].sort((a,b)=>a.days-b.days);
+  const SC2=['#5cbd9a','#5b9fd4','#c4a052','#e87070'];
+  new Chart(document.getElementById('shipChart'),{type:'bar',
+  data:{labels:d.map(x=>x.mode),datasets:[{data:d.map(x=>x.days),backgroundColor:SC2.map(c=>c+'88'),hoverBackgroundColor:SC2,borderRadius:4}]},
+  options:{responsive:false,maintainAspectRatio:false,plugins:{legend:NL,tooltip:{...TT,callbacks:{label:c=>` ${c.parsed.y.toFixed(1)} days avg`}}},
+  scales:{x:{grid:GD,ticks:{...TK,font:{size:7.5}}},y:{grid:GD,ticks:{...TK,callback:v=>v+'d'},min:0}}}});
+})();
+
+/* ══ 14. ROS ══ */
+(()=>{
+  const d=ND2.subROS;
+  new Chart(document.getElementById('rosChart'),{type:'bar',
+  data:{labels:d.map(x=>x.name),datasets:[{data:d.map(x=>x.ros),backgroundColor:d.map(x=>(x.ros>=0?CATC[x.category]:'#e87070')+'88'),hoverBackgroundColor:d.map(x=>x.ros>=0?CATC[x.category]:'#e87070'),borderRadius:3}]},
+  options:{responsive:false,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:NL,tooltip:{...TT,callbacks:{label:c=>{const r=ND2.subROS[c.dataIndex];return [` ROS: ${r.ros.toFixed(1)}%`,` Profit: ${fmt(r.profit)}`];}}}},
+  scales:{x:{grid:GD,ticks:{...TK,callback:v=>v+'%'}},y:{grid:{display:false},ticks:{...TK,font:{size:7.5}}}}}});
+})();
+
+/* ══ 15. CLV ══ */
+(()=>{
+  const d=ND2.clvDist;
+  const CC=['#3d5a80','#5b82b0','#5b9fd4','#c4a052','#e8a844','#e87070'];
+  new Chart(document.getElementById('clvChart'),{type:'bar',
+  data:{labels:d.map(x=>x.bucket),datasets:[{data:d.map(x=>x.count),backgroundColor:CC.map(c=>c+'cc'),hoverBackgroundColor:CC,borderRadius:4}]},
+  options:{responsive:false,maintainAspectRatio:false,plugins:{legend:NL,tooltip:{...TT,callbacks:{label:c=>` ${c.parsed.y} customers`}}},
+  scales:{x:{grid:GD,ticks:{...TK,font:{size:7.5}}},y:{grid:GD,ticks:{...TK,callback:v=>v+' cust.'}}}}});
+})();
+
+/* ══ 16. Top Profit chart ══ */
+(()=>{
+  const d=ND2.topProfitProducts;
+  new Chart(document.getElementById('topProfChart'),{type:'bar',
+  data:{labels:d.map(x=>trunc(x.name,28)),datasets:[{data:d.map(x=>x.profit),backgroundColor:d.map(x=>CATC[x.category]+'88'),hoverBackgroundColor:d.map(x=>CATC[x.category]),borderRadius:3}]},
+  options:{responsive:false,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:NL,tooltip:{...TT,callbacks:{title:c=>ND2.topProfitProducts[c[0].dataIndex].name,label:c=>` Profit: ${fmt(c.parsed.x)}`}}},
+  scales:{x:{grid:GD,ticks:{...TK,callback:v=>'$'+fmtK(v)}},y:{grid:{display:false},ticks:{...TK,font:{size:7.5}}}}}});
+})();
+
+/* ─── Tables ─── */
+D.customers.forEach((r,i)=>{
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td><span class="badge">${i+1}</span></td><td class="name">${r['Customer Name']}</td><td>${r.Segment}</td><td class="mono pos">${fmt(r.Sales)}</td>`;
+  document.getElementById('custBody').appendChild(tr);
+});
+D.products.forEach((r,i)=>{
+  const n=trunc(r['Product Name'],26);
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td><span class="badge">${i+1}</span></td><td class="name" title="${r['Product Name']}">${n}</td><td>${r.Category}</td><td class="mono">${r.Quantity}</td>`;
+  document.getElementById('prodBody').appendChild(tr);
+});
+ND2.topProfitProducts.forEach((r,i)=>{
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td><span class="badge">${i+1}</span></td><td class="name" title="${r.name}">${trunc(r.name,40)}</td><td>${r.category}</td><td>${r.subcat}</td><td class="pos mono">$${Math.round(r.profit).toLocaleString()}</td>`;
+  document.getElementById('topProfBody').appendChild(tr);
+});
+ND1.losers.forEach((r,i)=>{
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td><span class="badge">${i+1}</span></td><td class="name" title="${r.name}">${trunc(r.name,40)}</td><td>${r.category}</td><td>${r.subcat}</td><td class="neg mono">-$${Math.abs(Math.round(r.profit)).toLocaleString()}</td>`;
+  document.getElementById('lossBody').appendChild(tr);
+});
+
+/* ─── Takeaways ─── */
+const bestSub=[...ND2.subROS].sort((a,b)=>b.ros-a.ros)[0];
+const worstSub=[...ND2.subROS].sort((a,b)=>a.ros-b.ros)[0];
+const highDisc=[...ND2.discountImpact].sort((a,b)=>b.discount-a.discount)[0];
+document.getElementById('tw1').textContent=`• ${bestSub.name} leads all sub-categories with a ${bestSub.ros.toFixed(1)}% return on sales. ${worstSub.name} is the worst performer at ${worstSub.ros.toFixed(1)}% — a candidate for immediate margin review.`;
+document.getElementById('tw2').textContent=`• ${highDisc.name} carries the highest average discount (${highDisc.discount.toFixed(1)}%) with only ${highDisc.margin.toFixed(1)}% profit margin — aggressive discounting is directly eroding profit.`;
+document.getElementById('tw3').textContent=`• The bottom 3 loss-making products (Cubify 3D Printers and Lexmark printer) alone account for over $17K in losses. Discontinuing or repricing these SKUs would materially improve overall profitability.`;
+
+/* ─── Force charts to fit containers after render ─── */
+window.addEventListener('load', () => {
+  // Give Chart.js a moment to finish, then clamp each canvas to its card width
+  setTimeout(() => {
+    document.querySelectorAll('canvas').forEach(c => {
+      const parent = c.closest('.card');
+      if (!parent) return;
+      const maxW = parent.clientWidth - 20; // 5mm padding each side ≈ 20px
+      if (c.width > maxW) {
+        const chart = Object.values(Chart.instances).find(ch => ch.canvas === c);
+        if (chart) {
+          chart.resize(maxW, parseInt(c.style.height || c.height));
+        }
+      }
+    });
+  }, 100);
+});
+
+</script>
+</body>
+</html>
